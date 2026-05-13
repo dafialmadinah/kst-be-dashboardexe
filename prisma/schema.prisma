@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum GlobalRole {
+  SUPER_ADMIN
+  MANAGEMENT
+  NONE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum KstStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum KstRole {
+  ADMIN
+  OPERATOR
+  VIEWER
+}
+
+enum ProjectStatus {
+  ACTIVE
+  COMPLETED
+  DRAFT
+  CANCELLED
+}
+
+enum ResearchOutputType {
+  PUBLICATION
+  HKI
+  PROTOTYPE
+  PATENT
+  OTHER
+}
+
+model User {
+  id            String        @id @default(uuid()) @db.Uuid
+  username      String        @unique
+  email         String?       @unique
+  passwordHash  String
+  name          String
+  pictureUri    String?
+  globalRole    GlobalRole    @default(NONE)
+  status        UserStatus    @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  kstRoles      UserKstRole[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model Kst {
+  id                       String                         @id
+  name                     String
+  description              String?
+  backendUrl               String
+  websiteUrl               String?
+  iconUri                  String?
+  status                   KstStatus                      @default(ACTIVE)
+  createdAt                DateTime                       @default(now())
+  updatedAt                DateTime                       @updatedAt
+  userRoles                UserKstRole[]
+  projects                 MasterProject[]
+  partners                 MasterPartner[]
+  products                 MasterProduct[]
+  researchOutputs          MasterResearchOutput[]
+  sustainabilityIndicators MasterSustainabilityIndicator[]
+
+  @@map("ksts")
+}
+
+model UserKstRole {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  kstId     String
+  role      KstRole
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kst       Kst      @relation(fields: [kstId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kstId, role])
+  @@map("user_kst_roles")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String?  @db.Uuid
+  action      String
+  targetType  String?
+  targetId    String?
+  kstId       String?
+  description String
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@map("audit_logs")
+}
+
+model MasterProject {
+  id        String        @id @default(uuid()) @db.Uuid
+  kstId     String
+  title     String
+  status    ProjectStatus @default(DRAFT)
+  year      Int?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  kst       Kst           @relation(fields: [kstId], references: [id])
+
+  @@map("master_projects")
+}
+
+model MasterPartner {
+  id        String   @id @default(uuid()) @db.Uuid
+  kstId     String
+  name      String
+  type      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  kst       Kst      @relation(fields: [kstId], references: [id])
+
+  @@map("master_partners")
+}
+
+model MasterProduct {
+  id                      String   @id @default(uuid()) @db.Uuid
+  kstId                   String
+  name                    String
+  commercializationStatus String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  kst                     Kst      @relation(fields: [kstId], references: [id])
+
+  @@map("master_products")
+}
+
+model MasterResearchOutput {
+  id        String             @id @default(uuid()) @db.Uuid
+  kstId     String
+  type      ResearchOutputType
+  title     String
+  year      Int?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  kst       Kst                @relation(fields: [kstId], references: [id])
+
+  @@map("master_research_outputs")
+}
+
+model MasterSustainabilityIndicator {
+  id        String   @id @default(uuid()) @db.Uuid
+  kstId     String
+  name      String
+  value     Float
+  unit      String?
+  year      Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  kst       Kst      @relation(fields: [kstId], references: [id])
+
+  @@map("master_sustainability_indicators")
+}
